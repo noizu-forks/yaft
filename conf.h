@@ -17,10 +17,16 @@ enum {
 	BACKGROUND_DRAW  = false,  /* always draw even if vt is not active */
 	VT_CONTROL       = true,   /* handle vt switching */
 	FORCE_TEXT_MODE  = false,  /* force KD_TEXT mode (not use KD_GRAPHICS mode) */
+	MOUSE_SUPPORT    = true,   /* xterm mouse tracking (DECSET 9/1000/1002/1003/1006) */
 	SUBSTITUTE_HALF  = 0x0020, /* used for missing glyph(single width): U+0020 (SPACE) */
 	SUBSTITUTE_WIDE  = 0x3000, /* used for missing glyph(double width): U+3000 (IDEOGRAPHIC SPACE) */
 	REPLACEMENT_CHAR = 0x003F, /* used for malformed UTF-8 sequence   : U+003F (QUESTION MARK) */
 };
+
+/* framebuffer mouse device (Linux); ignored when MOUSE_SUPPORT is false */
+#if defined(__linux__)
+	const char *mouse_path = "/dev/input/mice";
+#endif
 
 /* TERM value */
 const char *term_name = "yaft-256color";

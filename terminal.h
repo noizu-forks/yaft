@@ -309,6 +309,8 @@ void reset(struct terminal_t *term)
 
 	term->attribute = ATTR_RESET;
 
+	mouse_state_reset(&term->mouse);
+
 	for (int line = 0; line < term->lines; line++) {
 		for (int col = 0; col < term->cols; col++) {
 			erase_cell(term, line, col);

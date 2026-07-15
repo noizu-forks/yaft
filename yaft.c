@@ -3,6 +3,7 @@
 #include "yaft.h"
 #include "conf.h"
 #include "util.h"
+#include "mouse.h"
 #include "fb/common.h"
 #include "terminal.h"
 #include "ctrlseq/esc.h"

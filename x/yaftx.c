@@ -2,6 +2,7 @@
 #include "../yaft.h"
 #include "../conf.h"
 #include "../util.h"
+#include "../mouse.h"
 #include "x.h"
 #include "../terminal.h"
 #include "../ctrlseq/esc.h"

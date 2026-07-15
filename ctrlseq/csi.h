@@ -417,6 +417,21 @@ void set_mode(struct terminal_t *term, struct parm_t *parm)
 			term->mode |= MODE_AMRIGHT;
 		} else if (mode == 25) {
 			term->mode |= MODE_CURSOR;
+		} else if (mode == 9) {
+			mouse_set_tracking_mode(term, MODE_MOUSE_X10);
+			logging(DEBUG, "mouse: X10 tracking on\n");
+		} else if (mode == 1000) {
+			mouse_set_tracking_mode(term, MODE_MOUSE_BTN);
+			logging(DEBUG, "mouse: BTN tracking on\n");
+		} else if (mode == 1002) {
+			mouse_set_tracking_mode(term, MODE_MOUSE_DRAG);
+			logging(DEBUG, "mouse: DRAG tracking on\n");
+		} else if (mode == 1003) {
+			mouse_set_tracking_mode(term, MODE_MOUSE_ANY);
+			logging(DEBUG, "mouse: ANY tracking on\n");
+		} else if (mode == 1006) {
+			term->mode |= MODE_MOUSE_SGR;
+			logging(DEBUG, "mouse: SGR encoding on\n");
 		} else if (mode == 8901) {
 			term->mode |= MODE_VWBS;
 		}
@@ -441,6 +456,21 @@ void reset_mode(struct terminal_t *term, struct parm_t *parm)
 			term->wrap_occurred = false;
 		} else if (mode == 25) {
 			term->mode &= ~MODE_CURSOR;
+		} else if (mode == 9) {
+			mouse_clear_tracking_mode(term, MODE_MOUSE_X10);
+			logging(DEBUG, "mouse: X10 tracking off\n");
+		} else if (mode == 1000) {
+			mouse_clear_tracking_mode(term, MODE_MOUSE_BTN);
+			logging(DEBUG, "mouse: BTN tracking off\n");
+		} else if (mode == 1002) {
+			mouse_clear_tracking_mode(term, MODE_MOUSE_DRAG);
+			logging(DEBUG, "mouse: DRAG tracking off\n");
+		} else if (mode == 1003) {
+			mouse_clear_tracking_mode(term, MODE_MOUSE_ANY);
+			logging(DEBUG, "mouse: ANY tracking off\n");
+		} else if (mode == 1006) {
+			term->mode &= ~MODE_MOUSE_SGR;
+			logging(DEBUG, "mouse: SGR encoding off\n");
 		} else if (mode == 8901) {
 			term->mode &= ~MODE_VWBS;
 		}

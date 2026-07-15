@@ -82,12 +82,21 @@ enum osc {
 };
 
 enum term_mode {
-	MODE_RESET   = 0x00,
-	MODE_ORIGIN  = 0x01, /* origin mode: DECOM */
-	MODE_CURSOR  = 0x02, /* cursor visible: DECTCEM */
-	MODE_AMRIGHT = 0x04, /* auto wrap: DECAWM */
-	MODE_VWBS    = 0x08, /* variable-width backspace */
+	MODE_RESET      = 0x00,
+	MODE_ORIGIN     = 0x01,  /* origin mode: DECOM */
+	MODE_CURSOR     = 0x02,  /* cursor visible: DECTCEM */
+	MODE_AMRIGHT    = 0x04,  /* auto wrap: DECAWM */
+	MODE_VWBS       = 0x08,  /* variable-width backspace */
+	/* xterm mouse tracking (DECSET 9 / 1000 / 1002 / 1003) + SGR (1006) */
+	MODE_MOUSE_X10  = 0x10,  /* 9: X10 clicks (press only) */
+	MODE_MOUSE_BTN  = 0x20,  /* 1000: VT200 press + release */
+	MODE_MOUSE_DRAG = 0x40,  /* 1002: button-event (drag) */
+	MODE_MOUSE_ANY  = 0x80,  /* 1003: any-event (all motion) */
+	MODE_MOUSE_SGR  = 0x100, /* 1006: SGR encoding */
 };
+
+/* tracking modes are mutually exclusive; SGR is orthogonal */
+#define MODE_MOUSE (MODE_MOUSE_X10 | MODE_MOUSE_BTN | MODE_MOUSE_DRAG | MODE_MOUSE_ANY)
 
 enum esc_state {
 	STATE_RESET = 0x00,
@@ -146,6 +155,16 @@ struct sixel_canvas_t {
 	uint32_t color_table[COLORS];
 };
 
+/* first-class mouse state (peer of cursor / mode) */
+struct mouse_state_t {
+	int last_col, last_row;  /* last reported cell (0-based), -1 if none */
+	int last_cb;             /* last reported button code (Cb), -1 if none */
+	int pressed;             /* bitmask of pressed buttons (bit0=L bit1=M bit2=R) */
+	int px, py;              /* soft cursor position in pixels (fb relative input) */
+	int ptr_col, ptr_row;    /* soft pointer cell; -1 if not shown */
+	bool ptr_visible;        /* soft pointer currently drawn */
+};
+
 struct terminal_t {
 	int fd;                                  /* master of pseudo terminal */
 	int width, height;                       /* terminal size (pixel) */
@@ -167,6 +186,7 @@ struct terminal_t {
 	const struct glyph_t *glyph[UCS2_CHARS]; /* array of pointer to glyphs[] */
 	struct glyph_t drcs[DRCS_CHARS];         /* DRCS chars */
 	struct sixel_canvas_t sixel;
+	struct mouse_state_t mouse;              /* mouse tracking / soft pointer */
 };
 
 struct parm_t { /* for parse_arg() */
