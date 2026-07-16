@@ -18,7 +18,7 @@ This document is the living milestone plan. Update status and notes as work land
 |-----------|--------|--------|-----------|
 | **M1** | Protocol core (shared) | **Done** | `5a63799` |
 | **M2** | yaftx native mouse (X11) | **Done** | `6914e94` |
-| **M3** | Framebuffer device input (Linux) | Not started | — |
+| **M3** | Framebuffer device input (Linux) | **Done** (pending commit) | working tree |
 | **M4** | Soft pointer + sixel-safe redraw | Not started | — |
 | **M5** | Selection & paste | Not started | — |
 | **M6** | Polish, docs, terminfo | Not started | — |
@@ -200,7 +200,7 @@ cat -v   # click/drag/wheel should show CSI < ... M/m
 
 ## Milestone 3 — Framebuffer device input (Linux)
 
-**Status:** Not started  
+**Status:** Done (implemented; commit when ready)  
 **Intent:** Mouse is a first-class **fd** beside stdin/PTY on the Linux VT, analogous to keyboard.
 
 ### Why this third
@@ -223,14 +223,23 @@ Console path is the primary yaft product. Depends on M1 report path; benefits fr
 
 ### Check-in criteria
 
-- [ ] On a Linux VT with readable `/dev/input/mice`, `1000h`/`1006h` produces reports
-- [ ] Missing device: yaft still runs, one WARN
-- [ ] Non-Linux (or build without mouse path) still succeeds
-- [ ] `make yaft` (and `make yaftx` if headers touched) clean
+- [ ] On a Linux VT with readable `/dev/input/mice`, `1000h`/`1006h` produces reports *(manual — needs real VT + permissions)*
+- [x] Missing device: yaft still runs, one WARN *(open fails → WARN, fd=-1)*
+- [x] Non-Linux builds: device path `#if __linux__` only; stubs leave fd=-1
+- [x] `make yaft yaftx` clean (`-Wall -Wextra -pedantic`)
 
 ### Files
 
-`yaft.c` (primary), `conf.h`, possibly small helpers in `mouse.h`
+`yaft.c` (primary) — `mouse_dev_*`, `check_fds` maxfd fix; `conf.h` already had `mouse_path`
+
+### Implementation notes (as landed)
+
+- Open `mouse_path` (`O_RDWR|O_NONBLOCK`, fallback `O_RDONLY`); never abort boot.
+- Best-effort IMPS/2 sample-rate sequence for 4-byte wheel packets; drain ACKs; else 3-byte PS/2.
+- Accumulator + bit3 resync; Y axis inverted for screen coords; overflow bits zero that axis delta.
+- Button edges → press/release; motion → `mouse_handle_event` motion; wheel from 4th byte if present.
+- Ignore interpretation when `!vt_active` (still `read` to drain).
+- Soft cursor `px,py` only (no draw — M4).
 
 ### Design details
 
@@ -450,3 +459,4 @@ Reporting must work first (apps that take mouse should not fight half-baked sele
 | Date | Note |
 |------|------|
 | 2026-07-16 | Initial write from plan; M1 + M2 marked done with commits `5a63799`, `6914e94` |
+| 2026-07-16 | M3 implemented in `yaft.c` (Linux `/dev/input/mice`); pending commit |
