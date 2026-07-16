@@ -19,7 +19,7 @@ This document is the living milestone plan. Update status and notes as work land
 | **M1** | Protocol core (shared) | **Done** | `5a63799` |
 | **M2** | yaftx native mouse (X11) | **Done** | `6914e94` |
 | **M3** | Framebuffer device input (Linux) | **Done** | `8abcd0f` |
-| **M4** | Soft pointer + sixel-safe redraw | **Done** | (this commit) |
+| **M4** | Soft pointer + sixel-safe redraw | **Done** | `a1f1f26` |
 | **M5** | Selection & paste | Not started | — |
 | **M6** | Polish, docs, terminfo | Not started | — |
 
