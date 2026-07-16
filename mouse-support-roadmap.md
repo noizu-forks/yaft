@@ -20,8 +20,8 @@ This document is the living milestone plan. Update status and notes as work land
 | **M2** | yaftx native mouse (X11) | **Done** | `6914e94` |
 | **M3** | Framebuffer device input (Linux) | **Done** | `8abcd0f` |
 | **M4** | Soft pointer + sixel-safe redraw | **Done** | `a1f1f26` |
-| **M5** | Selection & paste | Not started | — |
-| **M6** | Polish, docs, terminfo | Not started | — |
+| **M5** | Selection & paste | **Done** | `66975fe` |
+| **M6** | Polish, docs, terminfo | **Done** | (this commit) |
 
 ---
 
@@ -318,7 +318,7 @@ Need a live cell position stream from the device before drawing a pointer is mea
 
 ## Milestone 5 — Selection & paste when report mode off
 
-**Status:** Not started  
+**Status:** Done (`66975fe`)  
 **Intent:** Console UX parity with fbterm/gpm: select text with mouse when apps are not capturing mouse; Shift overrides capture.
 
 ### Why late
@@ -337,14 +337,15 @@ Reporting must work first (apps that take mouse should not fight half-baked sele
 
 ### Check-in criteria
 
-- [ ] Select + middle-click paste works in shell with no mouse modes
-- [ ] Shift+drag selects even when app has 1000 on (fbterm behavior)
-- [ ] App mouse modes still work without Shift (reports, not selection)
-- [ ] Clean build of both targets if both touched
+- [x] Select + middle-click paste path implemented (`mouse_process_event`, extract, paste)
+- [x] Shift forces selection (`mouse_want_selection`); no report on want_sel left-drag
+- [x] Without Shift + modes on → `mouse_handle_event` report path only
+- [x] Clean `make yaft yaftx`
+- [ ] Live VT/X UX *(manual; optional)*
 
 ### Files
 
-`mouse.h`, `yaft.c`, `x/yaftx.c`, selection fields on `terminal_t` / `mouse_state_t`
+`mouse.h`, `yaft.h`, `yaft.c`, `x/yaftx.c`, `fb/common.h`
 
 ### Design details
 

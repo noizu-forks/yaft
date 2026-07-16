@@ -137,3 +137,14 @@ $ make yaft
 	FORCE_TEXT_MODE: need this option for switching from X to yaft
 -	various bug fixes
 	-	mkfont_bdf was broken (not affect SUBSTITUTE_WIDE/REPLACEMENT_CHAR)
+
+## 2026-07-16
+-	mouse support (develop)
+	-	xterm tracking DECSET 9 / 1000 / 1002 / 1003 + SGR 1006 (shared mouse.h)
+	-	yaftx: X11 button/motion → reports
+	-	yaft (Linux): /dev/input/mice PS/2/IMPS/2 in select loop
+	-	framebuffer soft pointer (display-only; sixel-safe)
+	-	selection + middle-click paste; Shift overrides app capture
+	-	conf.h: MOUSE_SUPPORT, mouse_path
+	-	docs: README, man/yaft.1; terminfo kmous=\\E[M unchanged (SGR is runtime)
+	-	roadmap: mouse-support-roadmap.md

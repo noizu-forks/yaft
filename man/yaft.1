@@ -19,9 +19,39 @@ Show help
 .SH CUSTOMIZATION
 .PP
 Rewrite conf.h before make.
+.PP
+Mouse options in conf.h include MOUSE_SUPPORT (default true) and, on Linux,
+mouse_path (default /dev/input/mice) for the framebuffer frontend.
 .SH CUSTOM FONTS
 .PP
 You can use tools/mkfont_bdf to create fonts file. See makefile and table/alias for detail.
+.SH MOUSE
+.PP
+.B yaft
+supports xterm-style mouse tracking and console selection.
+.TP
+.B Report modes
+Applications may enable DECSET modes 9 (X10), 1000 (press/release), 1002 (drag),
+1003 (any motion), and 1006 (SGR encoding). Terminfo advertises kmous=\\E[M for
+classic encoding; SGR is selected at runtime with 1006.
+.TP
+.B Framebuffer input (Linux)
+Relative mouse data is read from mouse_path (/dev/input/mice by default).
+Readable access usually requires the input group (or root). If open fails, yaft
+continues without mouse and logs a warning.
+.TP
+.B Soft pointer
+On the framebuffer console a cell soft pointer is drawn (reverse video / pixel
+invert). Cell metadata and sixel pixmaps are not modified.
+.TP
+.B Selection and paste
+When no tracking mode is active, left-drag selects text and middle-click pastes
+the selection into the shell as UTF-8. Hold Shift to select even if an application
+has enabled tracking; without Shift, tracking modes only report events to the app.
+.TP
+.B yaftx
+Uses X11 button and motion events. Selection/paste and report modes work the same
+way; the window manager cursor is used instead of a soft pointer overlay.
 .SH ENVIRONMENT VARIABLES
 .TP
 .B FRAMEBUFFER

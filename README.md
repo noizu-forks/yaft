@@ -20,6 +20,7 @@ Features:
 +	wallpaper
 +	DRCS (DECDLD/DRCSMMv1) (experimental)
 +	sixel (experimental)
++	mouse: xterm tracking (DECSET 9/1000/1002/1003 + SGR 1006), soft pointer on console, select/paste
 
 There are Several ports:
 
@@ -37,6 +38,37 @@ There are Several ports:
 ## configuration
 
 If you want to change configuration, rewrite "conf.h".
+
+Mouse-related knobs in `conf.h`:
+
+-	`MOUSE_SUPPORT` (default true): compile-time enable for tracking, soft pointer, selection
+-	`mouse_path` (Linux): default `/dev/input/mice` for the framebuffer build
+
+## mouse
+
+**yaft (framebuffer, Linux):** reads relative mouse packets from `/dev/input/mice` (mousedev). The user typically needs membership in the `input` group (or root). If the device cannot be opened, yaft logs a warning and continues without mouse input.
+
+**yaftx (X11):** uses Button/Motion events; the window-system cursor is used (no soft pointer overlay).
+
+**xterm report modes** (apps enable via DECSET; classic terminfo `kmous=\E[M`, SGR is runtime):
+
+| DECSET | Meaning |
+|--------|---------|
+| 9 | X10 press only |
+| 1000 | press + release |
+| 1002 | + drag while button held |
+| 1003 | + all motion |
+| 1006 | SGR encoding (`CSI < … M/m`), recommended for wide grids |
+
+**Console UX when report modes are off** (or **Shift** is held while modes are on):
+
+-	left-drag selects text (reverse video; sixel cells inverted in the display buffer only)
+-	middle-click pastes the internal selection buffer into the PTY as plain UTF-8
+-	without Shift, an app that enabled tracking receives mouse reports instead of selection
+
+Soft pointer on the framebuffer is cell-based and does not rewrite cell metadata (safe over sixel).
+
+See `mouse-support-roadmap.md` for the full milestone history.
 
 ## environment variables
 
