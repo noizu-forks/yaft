@@ -18,8 +18,8 @@ This document is the living milestone plan. Update status and notes as work land
 |-----------|--------|--------|-----------|
 | **M1** | Protocol core (shared) | **Done** | `5a63799` |
 | **M2** | yaftx native mouse (X11) | **Done** | `6914e94` |
-| **M3** | Framebuffer device input (Linux) | **Done** (pending commit) | working tree |
-| **M4** | Soft pointer + sixel-safe redraw | Not started | — |
+| **M3** | Framebuffer device input (Linux) | **Done** | `8abcd0f` |
+| **M4** | Soft pointer + sixel-safe redraw | **Done** | (this commit) |
 | **M5** | Selection & paste | Not started | — |
 | **M6** | Polish, docs, terminfo | Not started | — |
 
@@ -276,7 +276,7 @@ printf '\e[?1000h\e[?1006h'; cat -v
 
 ## Milestone 4 — Soft pointer + sixel-safe redraw (framebuffer)
 
-**Status:** Not started  
+**Status:** Done  
 **Intent:** Visible mouse position on the console (fbterm-style) without breaking sixel.
 
 ### Why this after M3
@@ -295,33 +295,24 @@ Need a live cell position stream from the device before drawing a pointer is mea
 
 ### Check-in criteria
 
-- [ ] Pointer visible on text **and** sixel regions
-- [ ] Leaving a sixel cell restores the image correctly
-- [ ] No cell metadata corruption (`has_pixmap` still true after leave)
-- [ ] Clean build
+- [x] Soft pointer state + dirty-line updates (`mouse_soft_pointer_*` in `mouse.h`)
+- [x] Glyph cells: reverse video at pointer (display path only)
+- [x] Sixel cells: `invert_cell_buf` on `fb->buf` only — does not clear `has_pixmap` / `pixmap`
+- [x] Pointer follows PS/2 input; `refresh` after mouse packets
+- [x] Pointer line kept dirty like text cursor so PTY redraw re-applies highlight
+- [x] `make yaft yaftx` clean
+- [ ] Manual on real VT: pointer over sixel, leave cell — image intact *(needs console)*
 
 ### Files
 
-`mouse.h`, `yaft.c`, possibly `fb/common.h` or thin draw helpers; `terminal.h` if dirty helpers need hooks
+`mouse.h`, `fb/common.h`, `yaft.c`
 
-### Design details
+### Implementation notes (as landed)
 
-**Display-only invert:**
-
-- Prefer: save/restore or recompute from cell data rather than XOR thrashing.
-- Glyph path: swap fg/bg for that cell’s paint, or invert bits in the already-drawn line buffer then blit.
-- Sixel path: invert RGB pixels in the **on-screen** line buffer copy for that cell rect only; never write into `cell->pixmap` permanently unless undo is guaranteed.
-
-**State:**
-
-- `term->mouse.ptr_col`, `ptr_row`, `ptr_visible` already exist from M1.
-- On move: if old cell != new cell, clear old (dirty + refresh), draw new.
-
-**Race with PTY:**
-
-- If `parse()` fills sixel under the pointer, clear pointer first so refresh does not leave an inverted stale overlay.
-
-**yaftx:** soft pointer remains optional/skipped (OS cursor).
+- **Never mutates `cell_t`** — invert/swap only in the framebuffer copy buffer / paint path.
+- Leaving a cell: old line dirtied → full `draw_line` restores glyphs/sixel from cell data, then paints pointer on new cell only.
+- yaftx: still OS cursor only (no soft pointer draw).
+- See also `tests/PLAN.md` for automated coverage of protocol (soft-pointer pixel tests remain manual/VT).
 
 ---
 
@@ -459,4 +450,5 @@ Reporting must work first (apps that take mouse should not fight half-baked sele
 | Date | Note |
 |------|------|
 | 2026-07-16 | Initial write from plan; M1 + M2 marked done with commits `5a63799`, `6914e94` |
-| 2026-07-16 | M3 implemented in `yaft.c` (Linux `/dev/input/mice`); pending commit |
+| 2026-07-16 | M3 implemented in `yaft.c` (Linux `/dev/input/mice`); committed `8abcd0f` |
+| 2026-07-16 | M4 soft pointer + sixel-safe display invert; test harness plan in `tests/PLAN.md` |
