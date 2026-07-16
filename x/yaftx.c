@@ -133,8 +133,91 @@ void xredraw(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev)
 		refresh(xw, term);
 }
 
+/* map X button number (1–5) to mouse_button; -1 if unknown */
+static int x_button_to_mouse(unsigned int button)
+{
+	switch (button) {
+	case Button1: return MOUSE_BTN_LEFT;
+	case Button2: return MOUSE_BTN_MIDDLE;
+	case Button3: return MOUSE_BTN_RIGHT;
+	case Button4: return MOUSE_BTN_WHEEL_UP;
+	case Button5: return MOUSE_BTN_WHEEL_DOWN;
+	default:      return -1;
+	}
+}
+
+/* map X state mask to xterm mouse modifier bits (Cb) */
+static int x_state_to_mods(unsigned int state)
+{
+	int mods = 0;
+
+	if (state & ShiftMask)
+		mods |= MOUSE_MOD_SHIFT;
+	if (state & Mod1Mask)
+		mods |= MOUSE_MOD_META;
+	if (state & ControlMask)
+		mods |= MOUSE_MOD_CTRL;
+	return mods;
+}
+
+void xbutton(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev)
+{
+	XButtonEvent *e = &ev->xbutton;
+	struct mouse_event_t mev;
+	int btn;
+
+	(void) xw;
+
+	if (!MOUSE_SUPPORT)
+		return;
+
+	btn = x_button_to_mouse(e->button);
+	if (btn < 0)
+		return;
+
+	/* wheel: X delivers press+release; only emit press-like report */
+	if (btn >= MOUSE_BTN_WHEEL_UP && ev->type != ButtonPress)
+		return;
+
+	mev.col    = e->x / CELL_WIDTH;
+	mev.row    = e->y / CELL_HEIGHT;
+	mev.button = btn;
+	mev.press  = (ev->type == ButtonPress);
+	mev.motion = false;
+	mev.mods   = x_state_to_mods(e->state);
+
+	mouse_handle_event(term, &mev);
+}
+
+void xmotion(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev)
+{
+	XMotionEvent *e = &ev->xmotion;
+	struct mouse_event_t mev;
+
+	(void) xw;
+
+	if (!MOUSE_SUPPORT)
+		return;
+
+	/* only report motion when an app requested drag or any-event mode */
+	if (!mouse_mode_active(term))
+		return;
+
+	mev.col    = e->x / CELL_WIDTH;
+	mev.row    = e->y / CELL_HEIGHT;
+	mev.button = MOUSE_BTN_LEFT; /* mouse_report uses pressed mask for motion */
+	mev.press  = false;
+	mev.motion = true;
+	mev.mods   = x_state_to_mods(e->state);
+
+	mouse_handle_event(term, &mev);
+}
+
 void (*event_func[LASTEvent])(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev) = {
 	[KeyPress]         = xkeypress,
+	[ButtonPress]      = xbutton,
+	[ButtonRelease]    = xbutton,
+	[MotionNotify]     = xmotion,
 	[ConfigureNotify]  = xresize,
 	[Expose]           = xredraw,
 };

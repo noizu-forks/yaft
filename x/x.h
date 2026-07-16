@@ -154,7 +154,8 @@ bool xw_init(struct xwindow_t *xw)
 		xw->width, xw->height, XDefaultDepth(xw->display, xw->screen));
 
 	XSelectInput(xw->display, xw->window,
-		ExposureMask | KeyPressMask | StructureNotifyMask);
+		ExposureMask | KeyPressMask | StructureNotifyMask
+		| ButtonPressMask | ButtonReleaseMask | PointerMotionMask);
 
 	XMapWindow(xw->display, xw->window);
 
