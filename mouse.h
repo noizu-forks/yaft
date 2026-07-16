@@ -189,3 +189,66 @@ static inline void mouse_handle_event(struct terminal_t *term, const struct mous
 
 	mouse_report(term, button, ev->press, ev->motion, ev->col, ev->row, ev->mods);
 }
+
+/*
+ * Soft pointer (framebuffer console): cell highlight only — never mutates cell_t.
+ * Call after updating input position; dirties old/new lines for refresh().
+ * Shown regardless of DECSET mouse modes (console UX); yaftx skips drawing.
+ */
+static inline void mouse_soft_pointer_update(struct terminal_t *term, int col, int row)
+{
+	int old_col, old_row;
+
+	if (!MOUSE_SUPPORT)
+		return;
+
+	if (term->cols <= 0 || term->lines <= 0)
+		return;
+
+	if (col < 0)
+		col = 0;
+	if (row < 0)
+		row = 0;
+	if (col >= term->cols)
+		col = term->cols - 1;
+	if (row >= term->lines)
+		row = term->lines - 1;
+
+	old_col = term->mouse.ptr_col;
+	old_row = term->mouse.ptr_row;
+
+	if (term->mouse.ptr_visible && old_col == col && old_row == row)
+		return;
+
+	if (term->mouse.ptr_visible
+		&& old_row >= 0 && old_row < term->lines)
+		term->line_dirty[old_row] = true;
+
+	term->mouse.ptr_col     = col;
+	term->mouse.ptr_row     = row;
+	term->mouse.ptr_visible = true;
+	term->line_dirty[row]   = true;
+}
+
+/* hide soft pointer and mark its line dirty (e.g. VT deactivate) */
+static inline void mouse_soft_pointer_hide(struct terminal_t *term)
+{
+	if (!term->mouse.ptr_visible)
+		return;
+
+	if (term->mouse.ptr_row >= 0 && term->mouse.ptr_row < term->lines)
+		term->line_dirty[term->mouse.ptr_row] = true;
+
+	term->mouse.ptr_visible = false;
+	term->mouse.ptr_col     = -1;
+	term->mouse.ptr_row     = -1;
+}
+
+static inline bool mouse_soft_pointer_on_cell(const struct terminal_t *term,
+	int line, int col)
+{
+	return MOUSE_SUPPORT
+		&& term->mouse.ptr_visible
+		&& term->mouse.ptr_row == line
+		&& term->mouse.ptr_col == col;
+}

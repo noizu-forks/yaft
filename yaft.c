@@ -328,24 +328,29 @@ static void mouse_dev_handle_packet(struct terminal_t *term, struct mouse_dev_t 
 		mouse_emit(term, MOUSE_BTN_WHEEL_UP, true, false, col, row, 0);
 	else if (wheel < 0)
 		mouse_emit(term, MOUSE_BTN_WHEEL_DOWN, true, false, col, row, 0);
+
+	/* soft pointer follows input cell (visible even when report modes off) */
+	mouse_soft_pointer_update(term, col, row);
 }
 
-static void mouse_dev_read(struct terminal_t *term, struct mouse_dev_t *md)
+/* returns true if any packet was consumed (caller may refresh for soft pointer) */
+static bool mouse_dev_read(struct terminal_t *term, struct mouse_dev_t *md)
 {
 	uint8_t tmp[MOUSE_ACC_MAX];
 	ssize_t n;
 	int i, need;
+	bool got_packet = false;
 
 	if (md->fd < 0)
-		return;
+		return false;
 
 	n = read(md->fd, tmp, sizeof(tmp));
 	if (n <= 0)
-		return;
+		return false;
 
 	/* always drain device; only interpret when VT is active */
 	if (!vt_active)
-		return;
+		return false;
 
 	/* append into accumulator (drop if pathological overflow) */
 	if (md->acc_len + (int)n > MOUSE_ACC_MAX) {
@@ -367,6 +372,7 @@ static void mouse_dev_read(struct terminal_t *term, struct mouse_dev_t *md)
 		if (md->acc_len - i < need)
 			break;
 		mouse_dev_handle_packet(term, md, md->acc + i);
+		got_packet = true;
 		i += need;
 	}
 
@@ -375,6 +381,7 @@ static void mouse_dev_read(struct terminal_t *term, struct mouse_dev_t *md)
 		if (md->acc_len > 0)
 			memmove(md->acc, md->acc + i, (size_t)md->acc_len);
 	}
+	return got_packet;
 }
 
 int check_fds(fd_set *fds, struct timeval *tv, int input, int master, int mouse)
@@ -473,8 +480,10 @@ int main(int argc, char *const argv[])
 				refresh(&fb, &term);
 			}
 		}
-		if (mouse_dev.fd >= 0 && FD_ISSET(mouse_dev.fd, &fds))
-			mouse_dev_read(&term, &mouse_dev);
+		if (mouse_dev.fd >= 0 && FD_ISSET(mouse_dev.fd, &fds)) {
+			if (mouse_dev_read(&term, &mouse_dev))
+				refresh(&fb, &term); /* soft pointer + any dirty lines */
+		}
 	}
 
 	/* normal exit */

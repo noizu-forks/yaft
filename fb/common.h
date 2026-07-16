@@ -382,6 +382,25 @@ static inline void draw_sixel(struct framebuffer_t *fb, int line, int col, uint8
 	}
 }
 
+/*
+ * Soft mouse pointer: invert pixels in the *copy buffer only* for one cell.
+ * Does not touch cell_t / has_pixmap / pixmap — next draw_line restores from cells.
+ * Geometry matches draw_sixel (col * CELL_WIDTH from left).
+ */
+static inline void invert_cell_buf(struct framebuffer_t *fb, int line, int col)
+{
+	int h, w, b, pos;
+
+	for (h = 0; h < CELL_HEIGHT; h++) {
+		for (w = 0; w < CELL_WIDTH; w++) {
+			pos = (line * CELL_HEIGHT + h) * fb->info.line_length
+				+ (col * CELL_WIDTH + w) * fb->info.bytes_per_pixel;
+			for (b = 0; b < fb->info.bytes_per_pixel; b++)
+				fb->buf[pos + b] = (uint8_t)(~fb->buf[pos + b]);
+		}
+	}
+}
+
 static inline void draw_line(struct framebuffer_t *fb, struct terminal_t *term, int line)
 {
 	int pos, size, bdf_padding, glyph_width, margin_right;
@@ -389,16 +408,21 @@ static inline void draw_line(struct framebuffer_t *fb, struct terminal_t *term, 
 	uint32_t pixel;
 	struct color_pair_t color_pair;
 	struct cell_t *cellp;
+	bool ptr_here;
 
 	for (col = term->cols - 1; col >= 0; col--) {
 		margin_right = (term->cols - 1 - col) * CELL_WIDTH;
 
 		/* target cell */
 		cellp = &term->cells[line][col];
+		ptr_here = mouse_soft_pointer_on_cell(term, line, col);
 
-		/* draw sixel pixmap */
+		/* draw sixel pixmap (source data unchanged) */
 		if (cellp->has_pixmap) {
 			draw_sixel(fb, line, col, cellp->pixmap);
+			/* invert display buffer only — has_pixmap / pixmap intact */
+			if (ptr_here)
+				invert_cell_buf(fb, line, col);
 			continue;
 		}
 
@@ -418,6 +442,13 @@ static inline void draw_line(struct framebuffer_t *fb, struct terminal_t *term, 
 			|| (cellp->width == NEXT_TO_WIDE && (col - 1) == term->cursor.x))) {
 			color_pair.fg = DEFAULT_BG;
 			color_pair.bg = (!vt_active && BACKGROUND_DRAW) ? PASSIVE_CURSOR_COLOR: ACTIVE_CURSOR_COLOR;
+		}
+
+		/* soft mouse pointer: reverse video for glyph cells (display only) */
+		if (ptr_here) {
+			uint8_t tmp = color_pair.fg;
+			color_pair.fg = color_pair.bg;
+			color_pair.bg = tmp;
 		}
 
 		for (h = 0; h < CELL_HEIGHT; h++) {
@@ -455,7 +486,9 @@ static inline void draw_line(struct framebuffer_t *fb, struct terminal_t *term, 
 		(maybe we can use this by using libdrm) */
 	/* TODO: vertical synchronizing */
 
-	term->line_dirty[line] = ((term->mode & MODE_CURSOR) && term->cursor.y == line) ? true: false;
+	/* keep cursor / soft-pointer lines dirty so they repaint next frame if needed */
+	term->line_dirty[line] = ((term->mode & MODE_CURSOR) && term->cursor.y == line)
+		|| mouse_soft_pointer_on_cell(term, line, term->mouse.ptr_col);
 }
 
 void refresh(struct framebuffer_t *fb, struct terminal_t *term)
@@ -468,6 +501,11 @@ void refresh(struct framebuffer_t *fb, struct terminal_t *term)
 
 	if (term->mode & MODE_CURSOR)
 		term->line_dirty[term->cursor.y] = true;
+
+	/* soft pointer: ensure its line is redrawn (like text cursor) */
+	if (MOUSE_SUPPORT && term->mouse.ptr_visible
+		&& term->mouse.ptr_row >= 0 && term->mouse.ptr_row < term->lines)
+		term->line_dirty[term->mouse.ptr_row] = true;
 
 	for (int line = 0; line < term->lines; line++) {
 		if (term->line_dirty[line]) {
