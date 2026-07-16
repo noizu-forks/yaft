@@ -31,6 +31,15 @@ make coverage-html
 
 Reports land in `coverage/` (gitignored artifacts may be cleaned with `make clean-test`).
 
+### File sets and thresholds
+
+| Set | Production files | Threshold |
+|-----|------------------|-----------|
+| **New features** | `mouse.h` (optional `mouse_ps2.h` if added) | **≥80%** lines |
+| **Overall** | All production `.h`/`.c` appearing in the gcov run (today: `mouse.h` + `util.h`), **excluding** `tests/*`, Unity, `glyph.h`, `tools/` | **≥50%** lines |
+
+`make coverage` runs `tests/coverage_metrics.py` and writes `coverage/coverage-metrics.txt` with pass/fail against those thresholds.
+
 ## Layout
 
 | Path | Role |

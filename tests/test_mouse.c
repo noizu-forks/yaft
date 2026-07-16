@@ -330,6 +330,171 @@ void test_mouse_selection_skips_next_to_wide(void)
 	TEST_ASSERT_EQUAL_UINT(2, fx.term.mouse.sel_len);
 }
 
+void test_mouse_report_classic_release(void)
+{
+	unsigned char expect[] = { 0x1b, '[', 'M', 32 + 3, 32 + 1, 32 + 1 };
+
+	set_mode(MODE_MOUSE_BTN, 0);
+	report(MOUSE_BTN_LEFT, false, false, 0, 0, 0);
+	TEST_ASSERT_EQUAL_MEMORY(expect, ewrite_cap_data(), sizeof(expect));
+}
+
+void test_mouse_report_motion_middle_right_pressed(void)
+{
+	set_mode(MODE_MOUSE_ANY, 1);
+	fx.term.mouse.pressed = (1 << MOUSE_BTN_MIDDLE);
+	report(MOUSE_BTN_MIDDLE, false, true, 0, 0, 0);
+	TEST_ASSERT_TRUE(ewrite_cap_streq("\033[<33;1;1M")); /* 32|1 */
+
+	ewrite_cap_reset();
+	fx.term.mouse.pressed = (1 << MOUSE_BTN_RIGHT);
+	fx.term.mouse.last_col = -1; /* force not filtered as redundant */
+	report(MOUSE_BTN_RIGHT, false, true, 1, 0, 0);
+	TEST_ASSERT_TRUE(ewrite_cap_streq("\033[<34;2;1M")); /* 32|2 */
+}
+
+void test_mouse_handle_event_release_clears_mask(void)
+{
+	struct mouse_event_t down, up;
+
+	set_mode(MODE_MOUSE_BTN, 1);
+	down.button = MOUSE_BTN_LEFT;
+	down.press = true;
+	down.motion = false;
+	down.col = 0;
+	down.row = 0;
+	down.mods = 0;
+	mouse_handle_event(&fx.term, &down);
+	TEST_ASSERT_TRUE(fx.term.mouse.pressed & (1 << MOUSE_BTN_LEFT));
+
+	up = down;
+	up.press = false;
+	mouse_handle_event(&fx.term, &up);
+	TEST_ASSERT_FALSE(fx.term.mouse.pressed & (1 << MOUSE_BTN_LEFT));
+}
+
+void test_mouse_soft_pointer_update_and_hide(void)
+{
+	mouse_soft_pointer_update(&fx.term, 3, 4);
+	TEST_ASSERT_TRUE(fx.term.mouse.ptr_visible);
+	TEST_ASSERT_EQUAL_INT(3, fx.term.mouse.ptr_col);
+	TEST_ASSERT_EQUAL_INT(4, fx.term.mouse.ptr_row);
+	TEST_ASSERT_TRUE(fx.term.line_dirty[4]);
+
+	/* clamp */
+	mouse_soft_pointer_update(&fx.term, -5, 999);
+	TEST_ASSERT_EQUAL_INT(0, fx.term.mouse.ptr_col);
+	TEST_ASSERT_EQUAL_INT(FIX_LINES - 1, fx.term.mouse.ptr_row);
+
+	/* same cell no-op */
+	fx.term.line_dirty[FIX_LINES - 1] = false;
+	mouse_soft_pointer_update(&fx.term, 0, FIX_LINES - 1);
+	TEST_ASSERT_FALSE(fx.term.line_dirty[FIX_LINES - 1]);
+
+	mouse_soft_pointer_hide(&fx.term);
+	TEST_ASSERT_FALSE(fx.term.mouse.ptr_visible);
+	TEST_ASSERT_EQUAL_INT(-1, fx.term.mouse.ptr_col);
+}
+
+void test_mouse_selection_clear_and_multirow(void)
+{
+	fx.term.mode = MODE_RESET;
+	term_fixture_put_ascii(&fx, 0, 0, 'A');
+	term_fixture_put_ascii(&fx, 1, 0, 'B');
+
+	mouse_selection_begin(&fx.term, 0, 0);
+	mouse_selection_update(&fx.term, 0, 1);
+	mouse_selection_finish(&fx.term);
+	/* multi-row: first row c0..end, newline, second row 0..c1 */
+	TEST_ASSERT_EQUAL_CHAR('A', fx.term.mouse.sel_text[0]);
+	TEST_ASSERT_NOT_NULL(strchr(fx.term.mouse.sel_text, '\n'));
+	TEST_ASSERT_NOT_NULL(strchr(fx.term.mouse.sel_text, 'B'));
+
+	mouse_selection_clear(&fx.term);
+	TEST_ASSERT_FALSE(fx.term.mouse.sel_visible);
+	TEST_ASSERT_EQUAL_UINT(0, fx.term.mouse.sel_len);
+}
+
+void test_mouse_selection_utf8_multibyte(void)
+{
+	/* U+00A0 if present in glyph table (2-byte UTF-8) */
+	const struct glyph_t *g = fx.term.glyph[0xA0];
+	char expect[8];
+	int n;
+
+	TEST_ASSERT_NOT_NULL(g);
+	fx.term.mode = MODE_RESET;
+	fx.storage[0][0].glyphp = g;
+	fx.storage[0][0].width = HALF;
+	fx.storage[0][0].has_pixmap = false;
+
+	mouse_selection_begin(&fx.term, 0, 0);
+	mouse_selection_finish(&fx.term);
+	n = mouse_utf8_encode(0xA0, expect);
+	TEST_ASSERT_EQUAL_INT(2, n);
+	TEST_ASSERT_EQUAL_UINT((size_t)n, fx.term.mouse.sel_len);
+	TEST_ASSERT_EQUAL_MEMORY(expect, fx.term.mouse.sel_text, (size_t)n);
+}
+
+void test_mouse_selection_pixmap_and_null_glyph(void)
+{
+	fx.term.mode = MODE_RESET;
+	fx.storage[0][0].has_pixmap = true;
+	fx.storage[0][0].glyphp = fx.term.glyph[SPACE];
+	fx.storage[0][1].has_pixmap = false;
+	fx.storage[0][1].glyphp = NULL;
+	fx.storage[0][1].width = HALF;
+
+	mouse_selection_begin(&fx.term, 0, 0);
+	mouse_selection_update(&fx.term, 1, 0);
+	mouse_selection_finish(&fx.term);
+	/* both become SPACE */
+	TEST_ASSERT_EQUAL_UINT(2, fx.term.mouse.sel_len);
+	TEST_ASSERT_EQUAL_MEMORY("  ", fx.term.mouse.sel_text, 2);
+}
+
+void test_mouse_selection_begin_clamps_and_clears_prior(void)
+{
+	fx.term.mode = MODE_RESET;
+	mouse_selection_begin(&fx.term, 1, 1);
+	mouse_selection_update(&fx.term, 2, 2);
+	/* reverse order dirty + clamp extremes */
+	mouse_selection_begin(&fx.term, 999, -3);
+	TEST_ASSERT_EQUAL_INT(FIX_COLS - 1, fx.term.mouse.sel_anchor_col);
+	TEST_ASSERT_EQUAL_INT(0, fx.term.mouse.sel_anchor_row);
+	TEST_ASSERT_TRUE(fx.term.mouse.sel_dragging);
+}
+
+void test_mouse_clear_tracking_mode(void)
+{
+	mouse_set_tracking_mode(&fx.term, MODE_MOUSE_BTN);
+	fx.term.mode |= MODE_MOUSE_SGR;
+	mouse_clear_tracking_mode(&fx.term, MODE_MOUSE_BTN);
+	TEST_ASSERT_FALSE(fx.term.mode & MODE_MOUSE_BTN);
+	TEST_ASSERT_TRUE(fx.term.mode & MODE_MOUSE_SGR);
+}
+
+void test_mouse_cell_in_selection_and_mode_active(void)
+{
+	fx.term.mode = MODE_RESET;
+	mouse_selection_begin(&fx.term, 1, 1);
+	mouse_selection_update(&fx.term, 3, 1);
+	TEST_ASSERT_TRUE(mouse_cell_in_selection(&fx.term, 1, 2));
+	TEST_ASSERT_FALSE(mouse_cell_in_selection(&fx.term, 0, 0));
+	TEST_ASSERT_FALSE(mouse_mode_active(&fx.term));
+
+	set_mode(MODE_MOUSE_ANY, 0);
+	TEST_ASSERT_TRUE(mouse_mode_active(&fx.term));
+}
+
+void test_mouse_process_want_sel_motion_no_drag_no_report(void)
+{
+	/* Shift + motion without active drag must not report */
+	set_mode(MODE_MOUSE_ANY, 1);
+	event(MOUSE_BTN_LEFT, false, true, 2, 2, MOUSE_MOD_SHIFT);
+	TEST_ASSERT_EQUAL_UINT(0, ewrite_cap_length());
+}
+
 /* ========== runner ========== */
 
 int main(void)
@@ -351,6 +516,9 @@ int main(void)
 	RUN_TEST(test_mouse_handle_event_updates_mask_before_report);
 	RUN_TEST(test_mouse_handle_event_no_mode_no_report);
 	RUN_TEST(test_mouse_report_mods_shift_ctrl);
+	RUN_TEST(test_mouse_report_classic_release);
+	RUN_TEST(test_mouse_report_motion_middle_right_pressed);
+	RUN_TEST(test_mouse_handle_event_release_clears_mask);
 
 	RUN_TEST(test_mouse_want_selection_modes);
 	RUN_TEST(test_mouse_process_select_no_report_when_modes_off);
@@ -358,6 +526,14 @@ int main(void)
 	RUN_TEST(test_mouse_process_tracking_without_shift_reports);
 	RUN_TEST(test_mouse_selection_extract_and_paste);
 	RUN_TEST(test_mouse_selection_skips_next_to_wide);
+	RUN_TEST(test_mouse_soft_pointer_update_and_hide);
+	RUN_TEST(test_mouse_selection_clear_and_multirow);
+	RUN_TEST(test_mouse_selection_utf8_multibyte);
+	RUN_TEST(test_mouse_selection_pixmap_and_null_glyph);
+	RUN_TEST(test_mouse_selection_begin_clamps_and_clears_prior);
+	RUN_TEST(test_mouse_clear_tracking_mode);
+	RUN_TEST(test_mouse_cell_in_selection_and_mode_active);
+	RUN_TEST(test_mouse_process_want_sel_motion_no_drag_no_report);
 
 	return UNITY_END();
 }

@@ -99,25 +99,28 @@ test: glyph.h $(TEST_BIN)
 	exit $$fail
 
 clean-test:
-	rm -f $(TEST_BIN) tests/*.gcda tests/*.gcno tests/*.gcov tests/*.o
+	rm -f $(TEST_BIN) tests/test_mouse tests/test_util
+	rm -f tests/*.gcda tests/*.gcno tests/*.gcov tests/*.o
 	rm -f *.gcda *.gcno *.gcov
 	rm -rf $(COV_DIR)
 
-# gcov coverage of mouse + util suites (rebuilds tests with --coverage)
-# Header-only modules (mouse.h, util.h) are measured via the including test TUs.
+# gcov coverage: build tests from tests/ so #include "../mouse.h" paths resolve for gcov.
+# Metrics: tests/coverage_metrics.py → coverage/coverage-metrics.txt
+#   new_features = mouse.h ≥80%   overall production = instrumented prod ≥50%
 coverage: clean-test glyph.h
-	$(CC) -o tests/test_mouse tests/test_mouse.c $(UNITY_SRC) \
-		$(TEST_CFLAGS) --coverage $(TEST_LDFLAGS)
-	$(CC) -o tests/test_util tests/test_util.c $(UNITY_SRC) \
-		$(TEST_CFLAGS) --coverage $(TEST_LDFLAGS)
-	./tests/test_mouse
-	./tests/test_util
 	@mkdir -p $(COV_DIR)
-	@cd tests && gcov -b -o . test_mouse-test_mouse test_util-test_util > ../$(COV_DIR)/gcov-summary.txt 2>&1
+	cd tests && $(CC) -o test_mouse test_mouse.c unity/unity.c \
+		-std=c99 -pedantic -Wall -Wextra -O0 -g -I.. -I. --coverage
+	cd tests && $(CC) -o test_util test_util.c unity/unity.c \
+		-std=c99 -pedantic -Wall -Wextra -O0 -g -I.. -I. --coverage
+	cd tests && ./test_mouse && ./test_util
+	cd tests && gcov -b test_mouse-test_mouse test_util-test_util \
+		> ../$(COV_DIR)/gcov-summary.txt 2>&1
 	@mv -f tests/*.gcov $(COV_DIR)/ 2>/dev/null || true
-	@echo "---- coverage summary (see $(COV_DIR)/gcov-summary.txt) ----"
-	@grep -E "File |Lines executed" $(COV_DIR)/gcov-summary.txt || cat $(COV_DIR)/gcov-summary.txt
-	@echo "gcov files in $(COV_DIR)/"
+	@echo "---- gcov files ----"
+	@grep -E "File |Lines executed" $(COV_DIR)/gcov-summary.txt || true
+	python3 tests/coverage_metrics.py $(COV_DIR) $(COV_DIR)/coverage-metrics.txt
+	@echo "metrics: $(COV_DIR)/coverage-metrics.txt"
 
 coverage-html: coverage
 	@command -v lcov >/dev/null 2>&1 || { echo "lcov not installed"; exit 1; }

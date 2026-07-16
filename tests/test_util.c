@@ -4,6 +4,9 @@
  */
 #define _XOPEN_SOURCE 600
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include "../yaft.h"
 #include "../conf.h"
 #include "../util.h"
@@ -75,6 +78,45 @@ void test_sum(void)
 	TEST_ASSERT_EQUAL_INT(0, sum(&parm));
 }
 
+void test_estrtol_and_dec2num_base(void)
+{
+	char *end = NULL;
+
+	TEST_ASSERT_EQUAL_INT(42, (int)estrtol("42", &end, 10));
+	TEST_ASSERT_EQUAL_INT(255, (int)estrtol("FF", NULL, 16));
+	TEST_ASSERT_EQUAL_INT(0, dec2num("not-a-number"));
+}
+
+void test_parse_arg_multiple_and_add_parm_cap(void)
+{
+	struct parm_t parm;
+	char buf[] = "1;2;3;4;5";
+	char overflow[] = "x";
+	int i;
+
+	reset_parm(&parm);
+	parse_arg(buf, &parm, ';', isdigit);
+	TEST_ASSERT_EQUAL_INT(5, parm.argc);
+	TEST_ASSERT_EQUAL_INT(15, sum(&parm));
+
+	/* fill argc to MAX_ARGS then add_parm is a no-op */
+	reset_parm(&parm);
+	for (i = 0; i < MAX_ARGS + 2; i++)
+		add_parm(&parm, overflow);
+	TEST_ASSERT_EQUAL_INT(MAX_ARGS, parm.argc);
+}
+
+void test_ewrite_to_dev_null(void)
+{
+	int fd = open("/dev/null", O_WRONLY);
+	ssize_t n;
+
+	TEST_ASSERT_TRUE(fd >= 0);
+	n = ewrite(fd, "ok", 2);
+	close(fd);
+	TEST_ASSERT_EQUAL_INT(2, (int)n);
+}
+
 int main(void)
 {
 	UNITY_BEGIN();
@@ -84,5 +126,8 @@ int main(void)
 	RUN_TEST(test_parse_arg_basic);
 	RUN_TEST(test_parse_arg_empty_fields);
 	RUN_TEST(test_sum);
+	RUN_TEST(test_estrtol_and_dec2num_base);
+	RUN_TEST(test_parse_arg_multiple_and_add_parm_cap);
+	RUN_TEST(test_ewrite_to_dev_null);
 	return UNITY_END();
 }
