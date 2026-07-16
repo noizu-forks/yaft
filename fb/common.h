@@ -415,7 +415,8 @@ static inline void draw_line(struct framebuffer_t *fb, struct terminal_t *term, 
 
 		/* target cell */
 		cellp = &term->cells[line][col];
-		ptr_here = mouse_soft_pointer_on_cell(term, line, col);
+		ptr_here = mouse_soft_pointer_on_cell(term, line, col)
+			|| mouse_cell_in_selection(term, line, col);
 
 		/* draw sixel pixmap (source data unchanged) */
 		if (cellp->has_pixmap) {
@@ -444,7 +445,7 @@ static inline void draw_line(struct framebuffer_t *fb, struct terminal_t *term, 
 			color_pair.bg = (!vt_active && BACKGROUND_DRAW) ? PASSIVE_CURSOR_COLOR: ACTIVE_CURSOR_COLOR;
 		}
 
-		/* soft mouse pointer: reverse video for glyph cells (display only) */
+		/* soft pointer or selection: reverse video (display only) */
 		if (ptr_here) {
 			uint8_t tmp = color_pair.fg;
 			color_pair.fg = color_pair.bg;

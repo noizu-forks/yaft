@@ -186,21 +186,24 @@ void xbutton(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev)
 	mev.motion = false;
 	mev.mods   = x_state_to_mods(e->state);
 
-	mouse_handle_event(term, &mev);
+	mouse_process_event(term, &mev);
 }
 
 void xmotion(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev)
 {
 	XMotionEvent *e = &ev->xmotion;
 	struct mouse_event_t mev;
+	int mods;
 
 	(void) xw;
 
 	if (!MOUSE_SUPPORT)
 		return;
 
-	/* only report motion when an app requested drag or any-event mode */
-	if (!mouse_mode_active(term))
+	mods = x_state_to_mods(e->state);
+
+	/* selection drag motion even when modes off; tracking motion only if mode on */
+	if (!mouse_mode_active(term) && !(term->mouse.sel_dragging))
 		return;
 
 	mev.col    = e->x / CELL_WIDTH;
@@ -208,9 +211,9 @@ void xmotion(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev)
 	mev.button = MOUSE_BTN_LEFT; /* mouse_report uses pressed mask for motion */
 	mev.press  = false;
 	mev.motion = true;
-	mev.mods   = x_state_to_mods(e->state);
+	mev.mods   = mods;
 
-	mouse_handle_event(term, &mev);
+	mouse_process_event(term, &mev);
 }
 
 void (*event_func[LASTEvent])(struct xwindow_t *xw, struct terminal_t *term, XEvent *ev) = {

@@ -241,6 +241,26 @@ static int ps2_bit_to_button(int bit)
 	}
 }
 
+/* console Shift state for selection override (Linux VT); 0 if unavailable */
+static int mouse_console_mods(void)
+{
+#if defined(__linux__)
+	/* TIOCL_GETSHIFTSTATE == 6: arg in/out char, bit0 often Shift */
+	char arg = 6;
+	if (ioctl(STDIN_FILENO, TIOCLINUX, &arg) == 0) {
+		int mods = 0;
+		if (arg & (1 << 0)) /* KG_SHIFT */
+			mods |= MOUSE_MOD_SHIFT;
+		if (arg & (1 << 2)) /* KG_CTRL */
+			mods |= MOUSE_MOD_CTRL;
+		if (arg & (1 << 3)) /* KG_ALT */
+			mods |= MOUSE_MOD_META;
+		return mods;
+	}
+#endif
+	return 0;
+}
+
 static void mouse_emit(struct terminal_t *term, int button, bool press, bool motion,
 	int col, int row, int mods)
 {
@@ -251,8 +271,8 @@ static void mouse_emit(struct terminal_t *term, int button, bool press, bool mot
 	ev.button = button;
 	ev.press  = press;
 	ev.motion = motion;
-	ev.mods   = mods;
-	mouse_handle_event(term, &ev);
+	ev.mods   = mods | mouse_console_mods();
+	mouse_process_event(term, &ev);
 }
 
 static void mouse_dev_handle_packet(struct terminal_t *term, struct mouse_dev_t *md,

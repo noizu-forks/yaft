@@ -155,6 +155,9 @@ struct sixel_canvas_t {
 	uint32_t color_table[COLORS];
 };
 
+/* selection paste buffer cap (bytes of UTF-8) */
+enum { MOUSE_SEL_CAP = 32768 };
+
 /* first-class mouse state (peer of cursor / mode) */
 struct mouse_state_t {
 	int last_col, last_row;  /* last reported cell (0-based), -1 if none */
@@ -163,6 +166,13 @@ struct mouse_state_t {
 	int px, py;              /* soft cursor position in pixels (fb relative input) */
 	int ptr_col, ptr_row;    /* soft pointer cell; -1 if not shown */
 	bool ptr_visible;        /* soft pointer currently drawn */
+	/* selection (M5): display highlight + internal primary paste buffer */
+	int sel_anchor_col, sel_anchor_row;
+	int sel_end_col, sel_end_row;
+	bool sel_dragging;       /* left-drag in progress */
+	bool sel_visible;        /* highlight region active */
+	size_t sel_len;          /* bytes used in sel_text */
+	char sel_text[MOUSE_SEL_CAP];
 };
 
 struct terminal_t {
