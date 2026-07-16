@@ -6,9 +6,10 @@ Related: `../mouse-support-roadmap.md`.
 
 | Field | Value |
 |-------|--------|
-| **Status** | Plan only (no `make test` yet) |
+| **Status** | **Implemented** — Unity harness + `make test` / `make coverage` |
 | **Last updated** | 2026-07-16 |
-| **Constraint** | Fit minimal C99 culture — no heavy test frameworks unless CI demands later |
+| **Runner** | [Unity](https://github.com/ThrowTheSwitch/Unity) v2.6.0 (`tests/unity/`) |
+| **Constraint** | Host-side only; drives real `mouse.h` / `util.h` (yaft is an app amalgamation, not a `.a`) |
 
 ---
 

@@ -65,3 +65,64 @@ uninstallx:
 
 clean:
 	rm -f yaft yaftx mkfont_bdf glyph.h
+	$(MAKE) clean-test
+
+# --- host unit tests (Unity) ---
+# yaft is an amalgamated app, not a .a library; tests link header modules + Unity.
+TEST_CFLAGS  ?= -std=c99 -pedantic -Wall -Wextra -O0 -g -I. -Itests
+TEST_LDFLAGS ?=
+UNITY_SRC     = tests/unity/unity.c
+TEST_BIN      = tests/test_mouse tests/test_util
+COV_DIR       = coverage
+
+.PHONY: test test-mouse test-util clean-test coverage coverage-html
+
+tests/test_mouse: tests/test_mouse.c $(UNITY_SRC) mouse.h yaft.h conf.h glyph.h \
+		tests/ewrite_cap.h tests/term_fixture.h tests/unity/unity.h
+	$(CC) -o $@ tests/test_mouse.c $(UNITY_SRC) $(TEST_CFLAGS) $(TEST_LDFLAGS)
+
+tests/test_util: tests/test_util.c $(UNITY_SRC) yaft.h conf.h util.h glyph.h tests/unity/unity.h
+	$(CC) -o $@ tests/test_util.c $(UNITY_SRC) $(TEST_CFLAGS) $(TEST_LDFLAGS)
+
+test-mouse: glyph.h tests/test_mouse
+	./tests/test_mouse
+
+test-util: glyph.h tests/test_util
+	./tests/test_util
+
+test: glyph.h $(TEST_BIN)
+	@fail=0; \
+	for t in $(TEST_BIN); do \
+		echo "==> $$t"; \
+		./$$t || fail=1; \
+	done; \
+	exit $$fail
+
+clean-test:
+	rm -f $(TEST_BIN) tests/*.gcda tests/*.gcno tests/*.gcov tests/*.o
+	rm -f *.gcda *.gcno *.gcov
+	rm -rf $(COV_DIR)
+
+# gcov coverage of mouse + util suites (rebuilds tests with --coverage)
+# Header-only modules (mouse.h, util.h) are measured via the including test TUs.
+coverage: clean-test glyph.h
+	$(CC) -o tests/test_mouse tests/test_mouse.c $(UNITY_SRC) \
+		$(TEST_CFLAGS) --coverage $(TEST_LDFLAGS)
+	$(CC) -o tests/test_util tests/test_util.c $(UNITY_SRC) \
+		$(TEST_CFLAGS) --coverage $(TEST_LDFLAGS)
+	./tests/test_mouse
+	./tests/test_util
+	@mkdir -p $(COV_DIR)
+	@cd tests && gcov -b -o . test_mouse-test_mouse test_util-test_util > ../$(COV_DIR)/gcov-summary.txt 2>&1
+	@mv -f tests/*.gcov $(COV_DIR)/ 2>/dev/null || true
+	@echo "---- coverage summary (see $(COV_DIR)/gcov-summary.txt) ----"
+	@grep -E "File |Lines executed" $(COV_DIR)/gcov-summary.txt || cat $(COV_DIR)/gcov-summary.txt
+	@echo "gcov files in $(COV_DIR)/"
+
+coverage-html: coverage
+	@command -v lcov >/dev/null 2>&1 || { echo "lcov not installed"; exit 1; }
+	@command -v genhtml >/dev/null 2>&1 || { echo "genhtml not installed"; exit 1; }
+	lcov --capture --directory tests --output-file $(COV_DIR)/coverage.info
+	lcov --remove $(COV_DIR)/coverage.info '*/tests/unity/*' '/usr/*' --output-file $(COV_DIR)/coverage.info
+	genhtml $(COV_DIR)/coverage.info --output-directory $(COV_DIR)/html
+	@echo "open $(COV_DIR)/html/index.html"

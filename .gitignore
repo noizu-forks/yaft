@@ -4,3 +4,13 @@ yaftx
 glyph.h
 mkfont
 mkfont_bdf
+# unit tests / coverage
+tests/test_mouse
+tests/test_util
+tests/*.gcda
+tests/*.gcno
+tests/*.gcov
+coverage/
+*.gcda
+*.gcno
+*.gcov
