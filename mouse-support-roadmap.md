@@ -21,7 +21,7 @@ This document is the living milestone plan. Update status and notes as work land
 | **M3** | Framebuffer device input (Linux) | **Done** | `8abcd0f` |
 | **M4** | Soft pointer + sixel-safe redraw | **Done** | `a1f1f26` |
 | **M5** | Selection & paste | **Done** | `66975fe` |
-| **M6** | Polish, docs, terminfo | **Done** | (this commit) |
+| **M6** | Polish, docs, terminfo | **Done** | `9b0e0c4` |
 
 ---
 
